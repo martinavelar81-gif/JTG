@@ -1,0 +1,14 @@
+﻿.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+*.env
+pizarra/*.png
+error_ia.log
+*.log
+*.o
+*.obj
+temp_jtg_extract/
+JTG_repo.zip
+python_embed.zip
