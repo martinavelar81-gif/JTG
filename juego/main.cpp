@@ -3335,8 +3335,8 @@ bool menu()
 
 int main()
 {
-    float screenWidth = 1600;
-    float screenHeight = 900;
+    float screenWidth = 1000;
+    float screenHeight = 562.5;
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(screenWidth, screenHeight, "Juego");
     SetWindowMinSize(640, 360); // evita que la escala se vuelva absurdamente pequena
