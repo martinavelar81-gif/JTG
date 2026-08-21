@@ -105,7 +105,7 @@ struct PythonProcess
 // mostrar la causa real en el dialogo en vez de un mensaje generico.
 string ultimoErrorPython;
 
-// Convierte los "\n" literales que envia Python en saltos de linea reales.
+// Convierte los "\n" literales que envia Python en saltos de linea reales y limpia caracteres problematicos.
 string decodificar(const string &texto)
 {
     string resultado;
@@ -115,6 +115,11 @@ string decodificar(const string &texto)
         {
             resultado += '\n';
             i++;
+        }
+        else if (texto[i] == '`')
+        {
+            // Ignorar comillas invertidas / backticks si llegaran a pasarse
+            continue;
         }
         else
         {
@@ -298,7 +303,11 @@ Font LoadChatFont(const char *path, int baseSize = 64)
     vector<int> codepoints;
     for (int c = 32; c <= 126; c++)
         codepoints.push_back(c);
-    for (int c = 0x00A1; c <= 0x00FF; c++)
+    for (int c = 0x00A0; c <= 0x00FF; c++)
+        codepoints.push_back(c);
+    for (int c = 0x2010; c <= 0x2027; c++)
+        codepoints.push_back(c);
+    for (int c = 0x2039; c <= 0x203A; c++)
         codepoints.push_back(c);
 
     Font f = LoadFontEx(path, baseSize, codepoints.data(), (int)codepoints.size());
@@ -398,7 +407,7 @@ void BorrarUltimoCaracterUTF8(string &texto)
 
 struct LineaIA
 {
-    string tipo;      // "RESPUESTA", "PIZARRA", "ERROR" u "OTRO"
+    string tipo;      // "RESPUESTA", "PIZARRA", "ERROR", "TITULO", "NEXT_CLASS" u "OTRO"
     string contenido; // linea cruda sin el prefijo
 };
 
@@ -434,6 +443,19 @@ void hiloLector(PythonProcess *pipe)
         {
             li.tipo = "TITULO";
             li.contenido = linea.substr(7);
+        }
+        else if (linea.rfind("RACHA_CORRECTAS:", 0) == 0)
+        {
+            li.tipo = "RACHA_CORRECTAS";
+            li.contenido = linea.substr(16);
+            cout << linea << endl;
+        }
+        else if (linea == "NEXT_CLASS")
+        {
+            // Senal de control aparte (ver ia_mind.py): el alumno ya
+            // demostro, respondiendo las preguntas de verificacion del
+            // profesor, que esta listo para pasar a la siguiente leccion.
+            li.tipo = "NEXT_CLASS";
         }
         else
         {
@@ -892,6 +914,7 @@ Texture2D texturaFormula = {0};
 bool hayFormula = false;
 int leccionActual = 0;                 // indice del arreglo "temas" (clase()) en el que esta el alumno
 bool primeraRespuestaPendiente = true; // true hasta que llegue la primera respuesta (la explicacion de la leccion)
+bool nivelListoParaAvanzar = false;    // true cuando el profesor (IA) ya mando la senal NEXT_CLASS para esta leccion
 
 // =====================================================================================
 // REINICIAR TODA LA INFORMACION DEL USUARIO DE LAS BASES DE DATOS Y ESTADO
@@ -917,7 +940,8 @@ void BorrarTodaLaInformacionUsuario()
     std::filesystem::remove("assets/bdd/error_ia.log", ec);
 
     // 5. Borrar todos los chats personalizados guardados
-    auto borrarArchivosDeCarpeta = [&](const string &rutaDir) {
+    auto borrarArchivosDeCarpeta = [&](const string &rutaDir)
+    {
         if (std::filesystem::exists(rutaDir, ec))
         {
             for (const auto &entry : std::filesystem::directory_iterator(rutaDir, ec))
@@ -960,6 +984,7 @@ void BorrarTodaLaInformacionUsuario()
     leccionActual = 0;
     claseIniciada = false;
     primeraRespuestaPendiente = true;
+    nivelListoParaAvanzar = false;
     entradaUsuarioClase = "";
     hayFormula = false;
 
@@ -1273,10 +1298,14 @@ void DibujarMinimapa(Texture2D mainMap, float x, float y, float scale,
     // Pequeño indicador de orientacion (W/A/S/D)
     Vector2 tip = {mmCenterX, mmCenterY};
     float tipDist = 8.0f * scale;
-    if (lastDir == 'W') tip.y -= tipDist;
-    else if (lastDir == 'S') tip.y += tipDist;
-    else if (lastDir == 'A') tip.x -= tipDist;
-    else if (lastDir == 'D') tip.x += tipDist;
+    if (lastDir == 'W')
+        tip.y -= tipDist;
+    else if (lastDir == 'S')
+        tip.y += tipDist;
+    else if (lastDir == 'A')
+        tip.x -= tipDist;
+    else if (lastDir == 'D')
+        tip.x += tipDist;
     DrawLineEx({mmCenterX, mmCenterY}, tip, 2.0f * scale, Color{240, 50, 60, 255});
 
     EndScissorMode();
@@ -1800,9 +1829,12 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
                             for (auto &h : historialChatActual)
                             {
                                 Color col = BLACK;
-                                if (h.first == "Profesor") col = DARKBLUE;
-                                else if (h.first == "Sistema") col = DARKGRAY;
-                                else col = BLACK;
+                                if (h.first == "Profesor")
+                                    col = DARKBLUE;
+                                else if (h.first == "Sistema")
+                                    col = DARKGRAY;
+                                else
+                                    col = BLACK;
                                 EncolarDialogo(colaDialogo, h.first, h.second, col);
                             }
                             indiceDialogoClase = (int)colaDialogo.size();
@@ -1833,13 +1865,13 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
 
                     preguntaInicial = (*temarioActivo)[leccionActual];
 
-                    // Se guarda de inmediato: si el alumno cierra el juego a
-                    // mitad de la explicacion, al volver retoma esta leccion.
-                    int siguienteLeccion = leccionActual + 1;
-                    if (siguienteLeccion >= (int)temarioActivo->size())
-                        siguienteLeccion = (int)temarioActivo->size() - 1;
-                    GuardarProgreso(idProgreso, siguienteLeccion);
-
+                    // Ya no se pre-avanza el progreso al arrancar: ahora solo
+                    // se avanza de leccion cuando el profesor (IA) manda la
+                    // senal NEXT_CLASS (ver bloque que procesa esa senal mas
+                    // abajo), asi que aqui basta con lo ya guardado arriba
+                    // (CargarProgreso/GuardarProgreso con leccionActual): si
+                    // el alumno cierra el juego a mitad de la explicacion,
+                    // al volver retoma esta MISMA leccion, sin saltarsela.
                     escribir(pipeClase, preguntaInicial);
                     RegistrarHistorial(leccionActual,
                                        esAulaNivel ? ("Tema[" + idAula + "]") : "Tema",
@@ -1890,16 +1922,38 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
                     }
                     esperandoRespuesta = false;
 
-                    // ---- Justo despues de la primera respuesta (la explicacion
-                    //      de la leccion) se abre el espacio para preguntas: una
-                    //      vez que el alumno termine de leer estas paginas, el
-                    //      recuadro de dialogo pasa a ser una caja de texto donde
-                    //      puede escribir su duda (ver bloque de entrada de texto
-                    //      mas abajo, activo cuando claseConectada && !esperandoRespuesta). ----
-                    if (primeraRespuestaPendiente)
+                    // Mientras no hayamos recibido NEXT_CLASS, pedimos al alumno que ingrese su respuesta
+                    if (!nivelListoParaAvanzar)
                     {
-                        primeraRespuestaPendiente = false;
-                        EncolarDialogo(colaDialogo, "Sistema", "Ya puedes escribir tu duda sobre este tema en el recuadro de abajo.", DARKGRAY);
+                        if (primeraRespuestaPendiente)
+                        {
+                            primeraRespuestaPendiente = false;
+                        }
+                        EncolarDialogo(colaDialogo, "Sistema", "Ingresa tu respuesta en el recuadro de abajo.", DARKGRAY);
+                    }
+                }
+                else if (li.tipo == "NEXT_CLASS")
+                {
+                    // El profesor confirmo que el alumno ya domina esta leccion.
+                    if (!nivelListoParaAvanzar)
+                    {
+                        nivelListoParaAvanzar = true;
+
+                        if (!esAulaExtra && temarioActivo && !temarioActivo->empty())
+                        {
+                            int siguienteLeccion = leccionActual + 1;
+                            if (siguienteLeccion >= (int)temarioActivo->size())
+                                siguienteLeccion = (int)temarioActivo->size() - 1;
+                            GuardarProgreso(idProgreso, siguienteLeccion);
+
+                            if (leccionActual >= 0 && leccionActual < (int)temarioActivo->size())
+                                RegistrarConocimientoAprendido((*temarioActivo)[leccionActual]);
+                        }
+
+                        // Una vez alcanzado NEXT_CLASS, se le permite escribir sus dudas sobre el tema
+                        EncolarDialogo(colaDialogo, "Sistema",
+                                       "Ya puedes escribir tu duda sobre este tema en el recuadro de abajo.",
+                                       DARKGRAY);
                     }
                 }
                 else if (li.tipo == "TITULO")
@@ -1912,8 +1966,6 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
                 }
                 else if (li.tipo == "PIZARRA")
                 {
-                    // Cada PIZARRA: reemplaza la imagen anterior por completo,
-                    // igual que en la version de solo-chat.
                     Texture2D nueva = LoadTexture(li.contenido.c_str());
                     if (nueva.id != 0)
                     {
@@ -1946,22 +1998,11 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
             }
             else if (IsKeyPressed(KEY_ESCAPE))
             {
-                // ---- Guardar progreso: al salir se pasa a la SIGUIENTE leccion
-                //      (si ya no hay mas, se queda en la ultima). Un aula extra
-                //      (prompt suelto) no tiene temario ni progreso que avanzar. ----
-                if (!esAulaExtra && temarioActivo && !temarioActivo->empty())
-                {
-                    int siguienteLeccion = leccionActual + 1;
-                    if (siguienteLeccion >= (int)temarioActivo->size())
-                        siguienteLeccion = (int)temarioActivo->size() - 1;
-                    GuardarProgreso(idProgreso, siguienteLeccion);
-
-                    // ---- Conocimiento previo: se anota el tema recien visto,
-                    //      para que la IA nunca asuma algo que el alumno
-                    //      todavia no ha visto (en cualquier aula). ----
-                    if (leccionActual >= 0 && leccionActual < (int)temarioActivo->size())
-                        RegistrarConocimientoAprendido((*temarioActivo)[leccionActual]);
-                }
+                // ---- El progreso YA NO se avanza aqui: eso solo pasa cuando
+                //      llega la senal NEXT_CLASS (ver el bloque que la
+                //      procesa mas arriba). Si el alumno sale con ESC sin
+                //      haber recibido esa senal, se queda en la MISMA
+                //      leccion y la retoma la proxima vez que entre. ----
 
                 // ---- Cerrar Python: se le avisa con "EXIT" y se espera a que termine ----
                 if (claseConectada && pipeClase)
@@ -1980,6 +2021,7 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
                 claseConectada = false;
                 claseIniciada = false;
                 primeraRespuestaPendiente = true;
+                nivelListoParaAvanzar = false;
                 esperandoRespuesta = false;
                 entradaUsuarioClase.clear();
                 colaDialogo.clear();
