@@ -204,13 +204,13 @@ PythonProcess *init_python()
         rutaBase = rutaBase.substr(0, barra);
     rutaBase += "\\IA";
 
-    string pythonPath = rutaBase + "\\.venv\\Scripts\\python.exe";
+    string pythonPath = rutaBase + "\\.venv\\python.exe";
+
     DWORD dwAttr = GetFileAttributesA(pythonPath.c_str());
     if (dwAttr == INVALID_FILE_ATTRIBUTES)
     {
-        string altPath = rutaBase + "\\venv\\Scripts\\python.exe";
-        if (GetFileAttributesA(altPath.c_str()) != INVALID_FILE_ATTRIBUTES)
-            pythonPath = altPath;
+        ultimoErrorPython = "No se encontro Python portable en: " + pythonPath;
+        return nullptr;
     }
 
     string cmdStr = "\"" + pythonPath + "\" -u ia_mind.py";
