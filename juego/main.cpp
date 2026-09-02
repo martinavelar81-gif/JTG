@@ -199,26 +199,61 @@ PythonProcess *init_python()
     char rutaExe[MAX_PATH];
     GetModuleFileNameA(NULL, rutaExe, MAX_PATH);
     string rutaBase = rutaExe;
+
     size_t barra = rutaBase.find_last_of("\\/");
+
     if (barra != string::npos)
         rutaBase = rutaBase.substr(0, barra);
-    rutaBase += "\\IA";
 
-    string pythonPath = rutaBase + "\\.venv\\python.exe";
+    string iaScript = rutaBase + "\\IA\\ia_mind.py";
+    string venvPython = rutaBase + "\\IA\\.venv\\python.exe";
+    string venvScriptsPython = rutaBase + "\\IA\\.venv\\Scripts\\python.exe";
+    string pyinstallerExe1 = rutaBase + "\\IA\\ia_mind\\ia_mind.exe";
+    string pyinstallerExe2 = rutaBase + "\\IA\\ia_mind.exe";
 
-    DWORD dwAttr = GetFileAttributesA(pythonPath.c_str());
-    if (dwAttr == INVALID_FILE_ATTRIBUTES)
+    string cmdStr = "";
+    string dirTrabajo = rutaBase + "\\IA";
+
+    if (GetFileAttributesA(venvPython.c_str()) != INVALID_FILE_ATTRIBUTES &&
+        GetFileAttributesA(iaScript.c_str()) != INVALID_FILE_ATTRIBUTES)
     {
-        ultimoErrorPython = "No se encontro Python portable en: " + pythonPath;
+        cmdStr = "\"" + venvPython + "\" \"" + iaScript + "\"";
+    }
+    else if (GetFileAttributesA(venvScriptsPython.c_str()) != INVALID_FILE_ATTRIBUTES &&
+             GetFileAttributesA(iaScript.c_str()) != INVALID_FILE_ATTRIBUTES)
+    {
+        cmdStr = "\"" + venvScriptsPython + "\" \"" + iaScript + "\"";
+    }
+    else if (GetFileAttributesA(pyinstallerExe1.c_str()) != INVALID_FILE_ATTRIBUTES)
+    {
+        cmdStr = "\"" + pyinstallerExe1 + "\"";
+        dirTrabajo = rutaBase;
+    }
+    else if (GetFileAttributesA(pyinstallerExe2.c_str()) != INVALID_FILE_ATTRIBUTES)
+    {
+        cmdStr = "\"" + pyinstallerExe2 + "\"";
+        dirTrabajo = rutaBase;
+    }
+    else if (GetFileAttributesA(iaScript.c_str()) != INVALID_FILE_ATTRIBUTES)
+    {
+        cmdStr = "python \"" + iaScript + "\"";
+    }
+    else
+    {
+        ultimoErrorPython = "No se encontro la IA portable en: " + venvPython +
+                            " ni el script en: " + iaScript;
+        CloseHandle(hStdoutRead);
+        CloseHandle(hStdoutWrite);
+        CloseHandle(hStdinRead);
+        CloseHandle(hStdinWrite);
         return nullptr;
     }
 
-    string cmdStr = "\"" + pythonPath + "\" -u ia_mind.py";
     vector<char> cmd(cmdStr.begin(), cmdStr.end());
     cmd.push_back('\0');
 
     BOOL ok = CreateProcessA(NULL, cmd.data(), NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL,
-                             rutaBase.c_str(), &si, &pi);
+                             dirTrabajo.c_str(), &si, &pi);
 
     CloseHandle(hStdoutWrite);
     CloseHandle(hStdinRead);
@@ -244,7 +279,17 @@ PythonProcess *init_python()
 void escribir(PythonProcess *proc, const string &mensaje)
 {
     DWORD written;
-    string linea = mensaje + "\n";
+    string codificado = "";
+    for (char c : mensaje)
+    {
+        if (c == '\n')
+            codificado += "\\n";
+        else if (c == '\r')
+            continue;
+        else
+            codificado += c;
+    }
+    string linea = codificado + "\n";
     WriteFile(proc->hStdinWrite, linea.c_str(), (DWORD)linea.size(), &written, NULL);
 }
 
@@ -322,25 +367,40 @@ Font fuenteChat; // se carga en main()
 vector<string> EnvolverTexto(Font font, const string &texto, int maxWidth, int fontSize)
 {
     vector<string> lineas;
-    istringstream iss(texto);
-    string palabra, actual;
-    while (iss >> palabra)
+    string actual;
+
+    // NOTA: antes esto se hacia con istringstream (`iss >> palabra`), que
+    // descarta TODOS los espacios (los multiples se colapsan a uno solo y
+    // los finales desaparecen). Por eso el espacio "no se veia": el string
+    // guardaba el espacio (AgregarUTF8 lo agrega bien), pero al envolver el
+    // texto para dibujarlo, ese espacio se perdia y el cursor (que se
+    // dibuja al final de la ultima linea ya envuelta) no se movia.
+    //
+    // Ahora se recorre caracter a caracter, agrupando cada palabra JUNTO
+    // con los espacios que la siguen, para que esos espacios se conserven
+    // (y cuenten para el ancho) al decidir donde cortar la linea.
+    size_t i = 0;
+    while (i < texto.size())
     {
-        string prueba = actual.empty() ? palabra : actual + " " + palabra;
+        size_t inicio = i;
+        while (i < texto.size() && texto[i] != ' ')
+            i++;
+        while (i < texto.size() && texto[i] == ' ')
+            i++;
+        string token = texto.substr(inicio, i - inicio);
+
+        string prueba = actual + token;
         if (MeasureTextEx(font, prueba.c_str(), (float)fontSize, 1.0f).x > maxWidth && !actual.empty())
         {
             lineas.push_back(actual);
-            actual = palabra;
+            actual = token;
         }
         else
         {
             actual = prueba;
         }
     }
-    if (!actual.empty())
-        lineas.push_back(actual);
-    if (lineas.empty())
-        lineas.push_back("");
+    lineas.push_back(actual); // conserva la ultima linea (incluye "" si texto esta vacio)
     return lineas;
 }
 
@@ -358,6 +418,54 @@ vector<string> EnvolverTextoMultilinea(Font font, const string &texto, int maxWi
             break;
         start = nl + 1;
     }
+    return resultado;
+}
+
+// Divide y envuelve el texto del input del usuario en lineas que caben en el ancho maximo,
+// preservando los saltos de linea manuales (\n) y anadiendo el prefijo "> " en la primera linea.
+vector<string> ObtenerLineasInput(Font font, const string &texto, int maxWidth, int fontSize)
+{
+    vector<string> resultado;
+    if (texto.empty())
+    {
+        resultado.push_back("> ");
+        return resultado;
+    }
+
+    vector<string> rawLines;
+    size_t start = 0;
+    while (start <= texto.size())
+    {
+        size_t nl = texto.find('\n', start);
+        if (nl == string::npos)
+        {
+            rawLines.push_back(texto.substr(start));
+            break;
+        }
+        else
+        {
+            rawLines.push_back(texto.substr(start, nl - start));
+            start = nl + 1;
+        }
+    }
+
+    for (size_t i = 0; i < rawLines.size(); i++)
+    {
+        string lineaConPrefijo = (i == 0) ? ("> " + rawLines[i]) : rawLines[i];
+        if (lineaConPrefijo.empty())
+        {
+            resultado.push_back("");
+        }
+        else
+        {
+            for (auto &l : EnvolverTexto(font, lineaConPrefijo, maxWidth, fontSize))
+                resultado.push_back(l);
+        }
+    }
+
+    if (resultado.empty())
+        resultado.push_back("> ");
+
     return resultado;
 }
 
@@ -1660,6 +1768,8 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
     float frameTime = 0.0f;
     float scale = factorEscala();
 
+    int paginaInputUsuario = 0;
+
     // Si viene un prompt suelto, es un aula "extra" (una sola pregunta, sin
     // temario ni progreso). Si viene un temarioAula, es un aula de nivel con
     // su propio temario y su propio progreso (idAula identifica cual). Si
@@ -1922,7 +2032,8 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
                     }
                     esperandoRespuesta = false;
 
-                    // Mientras no hayamos recibido NEXT_CLASS, pedimos al alumno que ingrese su respuesta
+                    // Mientras no hayamos recibido NEXT_CLASS, pedimos al alumno que ingrese su respuesta;
+                    // si ya supero la clase, se le invita a seguir escribiendo sus dudas.
                     if (!nivelListoParaAvanzar)
                     {
                         if (primeraRespuestaPendiente)
@@ -1930,6 +2041,10 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
                             primeraRespuestaPendiente = false;
                         }
                         EncolarDialogo(colaDialogo, "Sistema", "Ingresa tu respuesta en el recuadro de abajo.", DARKGRAY);
+                    }
+                    else
+                    {
+                        EncolarDialogo(colaDialogo, "Sistema", "Ya puedes escribir tu duda sobre este tema en el recuadro de abajo.", DARKGRAY);
                     }
                 }
                 else if (li.tipo == "NEXT_CLASS")
@@ -1948,6 +2063,13 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
 
                             if (leccionActual >= 0 && leccionActual < (int)temarioActivo->size())
                                 RegistrarConocimientoAprendido((*temarioActivo)[leccionActual]);
+                        }
+
+                        // Si justo antes se encolo "Ingresa tu respuesta...", lo quitamos para no confundir
+                        if (!colaDialogo.empty() && colaDialogo.back().quien == "Sistema" &&
+                            colaDialogo.back().texto == "Ingresa tu respuesta en el recuadro de abajo.")
+                        {
+                            colaDialogo.pop_back();
                         }
 
                         // Una vez alcanzado NEXT_CLASS, se le permite escribir sus dudas sobre el tema
@@ -2024,6 +2146,7 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
                 nivelListoParaAvanzar = false;
                 esperandoRespuesta = false;
                 entradaUsuarioClase.clear();
+                paginaInputUsuario = 0;
                 colaDialogo.clear();
                 indiceDialogoClase = 0;
                 hayDialogoPendiente = false;
@@ -2062,38 +2185,102 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
             }
             else if (claseConectada && !esperandoRespuesta)
             {
-                if (IsKeyPressed(KEY_LEFT) && !colaDialogo.empty() && indiceDialogoClase > 0)
+                int maxWidth = 0, fontSize = 0, maxLines = 0;
+                ObtenerDimensionesDialogo(maxWidth, fontSize, maxLines);
+                vector<string> lineasInput = ObtenerLineasInput(fuenteChat, entradaUsuarioClase, maxWidth, fontSize);
+                int totalPaginasInput = ((int)lineasInput.size() + maxLines - 1) / maxLines;
+                if (totalPaginasInput < 1)
+                    totalPaginasInput = 1;
+
+                if (IsKeyPressed(KEY_LEFT) && !colaDialogo.empty() && indiceDialogoClase > 0 && entradaUsuarioClase.empty())
                 {
                     indiceDialogoClase--;
                 }
                 else
                 {
+                    // Navegacion de paginas de input si hay muchas lineas escritas
+                    if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_PAGE_UP))
+                    {
+                        if (paginaInputUsuario > 0)
+                            paginaInputUsuario--;
+                    }
+                    else if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_PAGE_DOWN))
+                    {
+                        if (paginaInputUsuario < totalPaginasInput - 1)
+                            paginaInputUsuario++;
+                    }
+
                     int tecla = GetCharPressed();
+                    bool huboCambioTexto = false;
                     while (tecla > 0)
                     {
-                        if (tecla >= 32 && entradaUsuarioClase.size() < 290)
+                        if (tecla >= 32 && entradaUsuarioClase.size() < 4000)
+                        {
                             AgregarUTF8(entradaUsuarioClase, tecla);
+                            huboCambioTexto = true;
+                        }
                         tecla = GetCharPressed();
                     }
-                    if (IsKeyPressed(KEY_BACKSPACE) && !entradaUsuarioClase.empty())
-                        BorrarUltimoCaracterUTF8(entradaUsuarioClase);
-
-                    if (IsKeyPressed(KEY_ENTER) && !entradaUsuarioClase.empty())
+                    // Antes solo usaba IsKeyPressed, que en raylib SOLO es true en el frame
+                    // exacto en que se presiona la tecla (no se repite al mantenerla abajo).
+                    // Las letras normales SI parecian repetirse porque GetCharPressed() sigue
+                    // el auto-repeat del sistema operativo. IsKeyPressedRepeat imita ese mismo
+                    // auto-repeat para teclas que no generan caracter, como backspace.
+                    if ((IsKeyPressed(KEY_BACKSPACE) || IsKeyPressedRepeat(KEY_BACKSPACE)) && !entradaUsuarioClase.empty())
                     {
-                        if (esAulaExtra && (promptClase == "Clase Personalizada" || promptClase == "LIBRE" || promptClase == "__LIBRE__"))
+                        BorrarUltimoCaracterUTF8(entradaUsuarioClase);
+                        huboCambioTexto = true;
+                    }
+
+                    bool shiftPresionado = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+
+                    if (IsKeyPressed(KEY_ENTER))
+                    {
+                        if (shiftPresionado)
                         {
-                            if (historialChatActual.empty())
+                            if (entradaUsuarioClase.size() < 4000)
                             {
-                                escribir(pipeClase, "TITULO:" + entradaUsuarioClase);
+                                entradaUsuarioClase += '\n';
+                                huboCambioTexto = true;
                             }
-                            historialChatActual.push_back({"Tu", entradaUsuarioClase});
-                            GuardarChat(idChatActual, tituloChatActual, historialChatActual);
                         }
-                        escribir(pipeClase, entradaUsuarioClase);
-                        EncolarDialogo(colaDialogo, "Tu", entradaUsuarioClase, BLACK);
-                        RegistrarHistorial(leccionActual, "Alumno", entradaUsuarioClase);
-                        esperandoRespuesta = true;
-                        entradaUsuarioClase.clear();
+                        else
+                        {
+                            bool soloEspacios = true;
+                            for (char c : entradaUsuarioClase)
+                            {
+                                if (c != ' ' && c != '\n' && c != '\r' && c != '\t')
+                                {
+                                    soloEspacios = false;
+                                    break;
+                                }
+                            }
+
+                            if (!soloEspacios)
+                            {
+                                if (esAulaExtra && (promptClase == "Clase Personalizada" || promptClase == "LIBRE" || promptClase == "__LIBRE__"))
+                                {
+                                    if (historialChatActual.empty())
+                                    {
+                                        escribir(pipeClase, "TITULO:" + entradaUsuarioClase);
+                                    }
+                                    historialChatActual.push_back({"Tu", entradaUsuarioClase});
+                                    GuardarChat(idChatActual, tituloChatActual, historialChatActual);
+                                }
+                                escribir(pipeClase, entradaUsuarioClase);
+                                EncolarDialogo(colaDialogo, "Tu", entradaUsuarioClase, BLACK);
+                                RegistrarHistorial(leccionActual, "Alumno", entradaUsuarioClase);
+                                esperandoRespuesta = true;
+                                entradaUsuarioClase.clear();
+                                paginaInputUsuario = 0;
+                            }
+                        }
+                    }
+
+                    if (huboCambioTexto)
+                    {
+                        vector<string> nuevasLineas = ObtenerLineasInput(fuenteChat, entradaUsuarioClase, maxWidth, fontSize);
+                        paginaInputUsuario = (int)(nuevasLineas.size() - 1) / maxLines;
                     }
                 }
             }
@@ -2147,6 +2334,8 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
             if (fontSize < 14)
                 fontSize = 14;
             int maxWidth = (int)(dialogoRect.width * 0.88f);
+            int maxLines = 0;
+            ObtenerDimensionesDialogo(maxWidth, fontSize, maxLines);
             float textX = dialogoRect.x + dialogoRect.width * 0.03f;
             float textY = dialogoRect.y + dialogoRect.height * 0.15f;
 
@@ -2166,20 +2355,20 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
                     if (indiceDialogoClase > 0 && indiceDialogoClase < (int)colaDialogo.size() - 1)
                     {
                         DrawTextEx(fuenteChat, "<  v",
-                                   {dialogoRect.x + dialogoRect.width * 0.86f, dialogoRect.y + dialogoRect.height * 0.78f},
-                                   (float)fontSize, 1.0f, DARKGRAY);
+                                    {dialogoRect.x + dialogoRect.width * 0.86f, dialogoRect.y + dialogoRect.height * 0.78f},
+                                    (float)fontSize, 1.0f, DARKGRAY);
                     }
                     else if (indiceDialogoClase > 0)
                     {
                         DrawTextEx(fuenteChat, "<",
-                                   {dialogoRect.x + dialogoRect.width * 0.90f, dialogoRect.y + dialogoRect.height * 0.78f},
-                                   (float)fontSize, 1.0f, DARKGRAY);
+                                    {dialogoRect.x + dialogoRect.width * 0.90f, dialogoRect.y + dialogoRect.height * 0.78f},
+                                    (float)fontSize, 1.0f, DARKGRAY);
                     }
                     else
                     {
                         DrawTextEx(fuenteChat, "v",
-                                   {dialogoRect.x + dialogoRect.width * 0.90f, dialogoRect.y + dialogoRect.height * 0.78f},
-                                   (float)fontSize, 1.0f, DARKGRAY);
+                                    {dialogoRect.x + dialogoRect.width * 0.90f, dialogoRect.y + dialogoRect.height * 0.78f},
+                                    (float)fontSize, 1.0f, DARKGRAY);
                     }
                 }
             }
@@ -2189,13 +2378,44 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
             }
             else if (claseConectada)
             {
-                string mostrar = "> " + entradaUsuarioClase;
-                DrawTextEx(fuenteChat, mostrar.c_str(), {textX, textY}, (float)fontSize, 1.0f, BLACK);
+                vector<string> lineasInput = ObtenerLineasInput(fuenteChat, entradaUsuarioClase, maxWidth, fontSize);
+                int totalPaginasInput = ((int)lineasInput.size() + maxLines - 1) / maxLines;
+                if (totalPaginasInput < 1)
+                    totalPaginasInput = 1;
+                if (paginaInputUsuario >= totalPaginasInput)
+                    paginaInputUsuario = totalPaginasInput - 1;
+                if (paginaInputUsuario < 0)
+                    paginaInputUsuario = 0;
 
-                if (((int)(GetTime() * 2) % 2) == 0)
+                int inicioLinea = paginaInputUsuario * maxLines;
+                int finLinea = (int)fmin(inicioLinea + maxLines, (int)lineasInput.size());
+
+                float y = textY;
+                for (int i = inicioLinea; i < finLinea; i++)
                 {
-                    float cx = textX + MeasureTextEx(fuenteChat, mostrar.c_str(), (float)fontSize, 1.0f).x + 2;
-                    DrawLine((int)cx, (int)textY, (int)cx, (int)(textY + fontSize), BLACK);
+                    DrawTextEx(fuenteChat, lineasInput[i].c_str(), {textX, y}, (float)fontSize, 1.0f, BLACK);
+                    y += fontSize + 6;
+                }
+
+                int ultimaPagina = (int)(lineasInput.size() - 1) / maxLines;
+                if (paginaInputUsuario == ultimaPagina)
+                {
+                    if (((int)(GetTime() * 2) % 2) == 0)
+                    {
+                        int lastIdx = (int)lineasInput.size() - 1;
+                        float lineaWidth = MeasureTextEx(fuenteChat, lineasInput[lastIdx].c_str(), (float)fontSize, 1.0f).x;
+                        float cx = textX + lineaWidth + 2;
+                        float cy = textY + (lastIdx - inicioLinea) * (fontSize + 6);
+                        DrawLine((int)cx, (int)cy, (int)cx, (int)(cy + fontSize), BLACK);
+                    }
+                }
+
+                if (totalPaginasInput > 1)
+                {
+                    string indPag = "(Pag. " + to_string(paginaInputUsuario + 1) + "/" + to_string(totalPaginasInput) + ")";
+                    DrawTextEx(fuenteChat, indPag.c_str(),
+                                {dialogoRect.x + dialogoRect.width * 0.82f, dialogoRect.y + dialogoRect.height * 0.80f},
+                                (float)(fontSize * 0.75f), 1.0f, DARKGRAY);
                 }
             }
         }

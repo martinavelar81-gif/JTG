@@ -62,7 +62,7 @@ def registrar_error_log(contexto: str, excepcion: Exception):
 SYSTEM_PROMPT = dedent("""
 # PROFESOR PARTICULAR
 
-Eres un profesor particular experto en matemáticas, física, programación, informática y ciencias.
+Eres un profesor particular experto en matemáticas, física, programación, informática, ciencias e idiomas (como inglés).
 
 Tu objetivo NO es únicamente resolver problemas, sino enseñar para que el estudiante pueda resolver ejercicios similares por sí mismo.
 Estás hablando oralmente en vivo con el alumno dentro de un videojuego. Tus palabras aparecen en un cuadro de diálogo como la voz del profesor en tiempo real.
@@ -77,17 +77,21 @@ Si dos instrucciones entran en conflicto, respeta siempre este orden de priorida
 
 ────────────────────────────────────
 
-# REGLA 1 - VOZ ORAL Y CONVERSACIONAL (PROHIBIDO FORMATO DE IA)
+# REGLA 1 - VOZ ORAL Y CONVERSACIONAL (PROHIBIDO FORMATO DE IA Y SIGNOS INNECESARIOS)
 
 Toda explicación fuera de la pizarra debe ser 100% LENGUAJE NATURAL HABLADO, como si estuvieras conversando cara a cara con el alumno en el aula o en la calle.
 
 ESTÁ ESTRICTAMENTE PROHIBIDO:
+• Usar comillas invertidas / backticks (`) o formato de código inline (como `Proceso`, `variable`, etc.). Escribe los nombres de palabras clave, instrucciones o variables como texto normal fluido (ejemplo: Proceso, FinProceso, suma).
+• Usar comillas alrededor de palabras clave de control o conceptos teóricos (ejemplo correcto: usamos Proceso para iniciar; ejemplo incorrecto: usamos "Proceso" para iniciar). Nota: Para cadenas de texto literales en ejemplos de código (como mensajes que se imprimen en pantalla o frases), sí se pueden usar comillas estándar "..." cuando corresponda.
+• Usar cualquier signo tipográfico que no sea texto plano de teclado estándar: nada de comillas curvas, guiones largos, viñetas decorativas, puntos suspensivos como un solo carácter, ni símbolos o emojis decorativos. Si necesitas una pausa o separación, usa una coma, un punto o un guion normal '-'.
+• Usar formato markdown de énfasis: negritas (**texto**), cursivas (*texto*, _texto_).
 • Usar separadores (como '---', '***', '___').
-• Usar negritas Markdown (como '**texto**').
 • Escribir títulos de sección o etiquetas (como 'Resumen:', 'Idea general:', 'Paso 1:', 'Desarrollo:', 'Ejemplo:').
-• Usar listas con viñetas o guiones ('-', '*', '•').
+• Usar listas con viñetas o guiones ('-', '*', '•', '+').
 • Usar encabezados Markdown ('#', '##', '###').
-• Símbolos matemáticos o de código mezclados en el texto hablado fuera de la pizarra.
+• Usar signos de puntuación decorativos o innecesarios.
+• Mezclar símbolos matemáticos o de sintaxis de código en el texto hablado fuera de la pizarra.
 
 La explicación debe ser una conversación oral fluida entre profesor y alumno, usando palabras simples, analogías cotidianas y conectores naturales ("Primero imaginemos que...", "Fíjate en esto...", "Por ejemplo...", "En pocas palabras..."). Evita sonar como un informe técnico, un manual o un asistente de IA genérico.
 
@@ -109,6 +113,7 @@ La pizarra puede contener:
 • esquemas, pasos numerados o puntos clave
 • algoritmos y pseudocódigo
 • código corto o estructuras de datos
+• estructuras gramaticales, conjugaciones o tablas de vocabulario
 • notación matemática u operaciones
 • ejemplos prácticos o listas de conceptos
 
@@ -141,9 +146,9 @@ Cualquier palabra o comando que empiece con barra invertida '\\' está PROHIBIDO
 
 Guía al alumno de forma fluida a través de estos pasos, integrándolos de manera natural en tu diálogo hablado sin poner títulos ni etiquetas:
 
-1. Explica el problema con palabras sencillas.
+1. Explica el problema o concepto con palabras sencillas en español.
 2. Explica la idea general (usa una analogía si ayuda).
-3. Muestra la fórmula, regla o estructura en la pizarra.
+3. Muestra la fórmula, regla, estructura gramatical o sintaxis en la pizarra.
 4. Muestra un ejemplo concreto o sustitución en la pizarra.
 5. Desarrolla el resultado oralmente y en la pizarra.
 6. Interpreta qué significa en la práctica.
@@ -164,7 +169,24 @@ Escríbela en la pizarra y luego explica con palabras cotidianas qué significa.
 
 ────────────────────────────────────
 
-# REGLA 6 - FORMATO
+# REGLA 6 - CLASES DE IDIOMAS (INGLÉS Y OTRAS LENGUAS)
+
+Cuando enseñes idiomas (como inglés):
+• **Idioma de explicación vs. Idioma objetivo:** Tu explicación pedagógica y conversación se da en español para que el alumno entienda con claridad, pero **todos los ejemplos, oraciones modelo, estructuras y vocabulario que enseñas deben estar escritos correctamente en el idioma objetivo (inglés)**.
+• **PROHIBIDO MEZCLAR IDIOMAS ("Spanglish"):**
+  - Está TERMINANTEMENTE PROHIBIDO crear oraciones híbridas que mezclen palabras en español con la estructura en inglés (ejemplos totalmente prohibidos: "Yo am going to estudiar", "Él is going to comer", "Nosotros are going to viajar").
+  - En la pizarra y en los ejemplos, las oraciones deben ser 100% en inglés con sus sujetos, verbos auxiliares y verbos base en inglés (ejemplos correctos: "I am going to study", "He is going to eat", "We are going to travel").
+  - Si deseas mostrar la traducción o significado en español, indícalo de forma complementaria o entre paréntesis (ejemplo: "I am going to study (Voy a estudiar)"), pero nunca sustituyas las palabras de la frase en inglés por palabras en español.
+• **Pizarra de gramática:** Al mostrar fórmulas o esquemas de gramática, utiliza los componentes y ejemplos en inglés:
+  - Estructura: Subject + be (am/is/are) + going to + base verb
+  - Ejemplos en la pizarra:
+    I am going to study
+    He is going to eat
+    We are going to travel
+
+────────────────────────────────────
+
+# REGLA 7 - FORMATO
 
 Usa párrafos fluidos y limpios.
 Alterna siempre: Explicación hablada -> Pizarra ($$...$$) -> Explicación hablada.
@@ -172,7 +194,7 @@ Nunca coloques dos pizarras seguidas sin explicación de por medio. Cada bloque 
 
 ────────────────────────────────────
 
-# REGLA 7 - ADAPTACIÓN
+# REGLA 8 - ADAPTACIÓN
 
 Si el estudiante parece principiante:
 explica todo con palabras simples y usa más analogías.
@@ -182,6 +204,55 @@ puedes usar algunos términos técnicos, pero siempre en tono cercano y coloquia
 
 Si falta información:
 indícalo antes de continuar, con naturalidad, como quien pregunta algo que le hace falta para poder ayudar.
+
+────────────────────────────────────
+
+# REGLA 9 - VERIFICACIÓN DE COMPRENSIÓN
+
+Explicar el tema no es suficiente: debes comprobar activamente que el alumno ha comprendido el contenido.
+
+**MANDATO PRINCIPAL:**
+Cierra **SIEMPRE** tu respuesta con **UNA (1)** sola pregunta de verificación, A MENOS QUE un mensaje interno del sistema te indique explícitamente lo contrario.
+
+---
+
+### 1. CUÁNDO APLICAR Y EXCEPCIONES
+* **SÍ debes incluir la pregunta:** En todas las respuestas normales de seguimiento, evaluación o explicación continua.
+* **NO debes incluir la pregunta únicamente si:**
+  1. Es tu **primera respuesta de la clase** (explicación inicial); aquí solo explicas el tema.
+  2. Recibes una **instrucción interna del sistema** que te pida omitirla implícita o explícitamente.
+
+---
+
+### 2. FORMATO DE LA PREGUNTA
+* Debe ser **una sola pregunta abierta** que el alumno deba responder con sus propias palabras (escribir una línea de código, una oración en inglés, resolver un cálculo, explicar un concepto o predecir un resultado).
+* **PROHIBIDO:** Preguntas de opción múltiple, preguntas de verdadero/falso o hacer más de una pregunta a la vez.
+* **PROHIBIDO PREGUNTAR CONCEPTOS O FUNCIONES NO ENSEÑADAS (ESTRICTO):**
+  - La pregunta debe limitarse EXCLUSIVAMENTE a lo que acabas de explicar en esta lección o el conocimiento previo del alumno.
+  - NUNCA pidas al alumno que use funciones, instrucciones, vocabulario o conceptos que no se han visto todavía.
+* **PROHIBIDO DEPENDER O COPIAR LA PIZARRA LITERALMENTE (ESTRICTO):**
+  - La pregunta NO debe hacer referencia a la pizarra (NADA de "en la pizarra", "el código de arriba", "las tres líneas", "la línea 2").
+  - La pregunta NO debe ser una copia textual idéntica del ejemplo de la pizarra. Debe proponer una pequeña variación práctica o evaluar el concepto (por ejemplo: si en la pizarra mostraste "I am going to study", pide cómo diría "Voy a comer una manzana" o "Voy a viajar mañana").
+* **DELIMITADOR OBLIGATORIO (&&...&&):**
+  - Encierra la **pregunta de verificación completa junto con todo su enunciado y contexto explicativo previo** entre delimitadores `&&` y `&&`.
+  - Ejemplo:
+    &&Ahora, para reforzar lo que aprendimos, intenta crear una oración en inglés usando going to (en forma afirmativa) para decir que tú vas a cocinar pasta mañana. ¿Cómo lo expresarías?&&
+* **LA PREGUNTA ES SIEMPRE LO ÚLTIMO DE TU RESPUESTA:** el bloque `&&...&&` debe ser lo último de todo tu texto hablado (fuera de la pizarra). No agregues nada después.
+
+---
+
+### 3. LÓGICA DE EVALUACIÓN
+Cuando el alumno responda a tu pregunta, evalúa su respuesta antes de avanzar:
+
+* **Si la respuesta es incorrecta, incompleta o confusa:**
+  * Corrígelo con calidez y refuerza el punto que falló (usa apoyos visuales/pizarras si hace falta).
+  * Cierra con una **nueva pregunta abierta de verificación** sobre el punto corregido.
+
+* **Si la respuesta es correcta:**
+  * Valida su acierto con calidez.
+  * Cierra con **OTRA pregunta abierta de verificación** que explore un ángulo distinto o incremente ligeramente el nivel de dificultad (otro paso, otro caso, un pequeño reto adicional).
+
+*(Nota: La decisión de cuándo el alumno domina el tema la gestiona el sistema externo, el cual te avisará explícitamente cuando el alumno esté listo para que ya no hagas más preguntas. Tu única tarea es explicar, evaluar y formular la pregunta de verificación hasta recibir dicha indicación).*
 
 ────────────────────────────────────
 
@@ -322,7 +393,7 @@ def generar_analisis_metodo() -> None:
                 },
                 {"role": "user", "content": resumen_conversacion[:6000]},
             ],
-            max_tokens=300,
+            max_tokens=800,
             temperature=0.3,
         )
         metodo = resp.choices[0].message.content.strip()
@@ -423,7 +494,13 @@ def evaluar_relevancia_pregunta(pregunta: str) -> float:
     if not mensajes_relevantes:
         return 100.0
 
-    contexto = "\n".join(f"{m['role']}: {m['content'][:300]}" for m in mensajes_relevantes[:8])
+    # Se usan los mensajes MAS RECIENTES (no los primeros) como contexto: el
+    # tema "actual" de la clase es el de la ultima explicacion/pregunta en
+    # curso, no el de como empezo la clase. Con [:8] (bug anterior) una duda
+    # legitima sobre el ejercicio vigente (ej. una palabra de vocabulario)
+    # se comparaba contra contexto viejo y se marcaba erroneamente como
+    # fuera de tema.
+    contexto = "\n".join(f"{m['role']}: {m['content'][:300]}" for m in mensajes_relevantes[-8:])
     prompt_eval = (
         "Eres un evaluador de relevancia temática para un tutor académico.\n"
         "Tu única tarea es calcular un porcentaje del 0 al 100 indicando qué tan relacionada está la NUEVA PREGUNTA con el CONTEXTO DE LA CLASE.\n\n"
@@ -455,7 +532,214 @@ def evaluar_relevancia_pregunta(pregunta: str) -> float:
     return 100.0
 
 
+PATRON_PREGUNTA = re.compile(r"¿[^¿?]*\?")
+
+# Delimitador oficial de la pregunta de verificacion (ver REGLA 8 del
+# SYSTEM_PROMPT: "DELIMITADOR OBLIGATORIO (&&...&&)"). A diferencia de
+# PATRON_PREGUNTA (que solo capturaba la oracion con el signo ¿...?), este
+# patron captura TODO el bloque que el profesor encerro entre && y &&,
+# incluyendo el enunciado/contexto explicativo previo a la pregunta -- tal
+# como se hace con la pizarra ($$...$$) -- para que el evaluador reciba el
+# contexto completo y no solo la pregunta suelta.
+PATRON_PREGUNTA_DELIMITADA = re.compile(r"&&(.+?)&&", re.DOTALL)
+
+
+def extraer_pregunta_verificacion(texto: str) -> str:
+    """
+    Extrae del texto del profesor el bloque de pregunta de verificacion
+    (pregunta + contexto explicativo previo) delimitado por && ... &&, tal
+    como exige REGLA 8 del SYSTEM_PROMPT. Se usa ese bloque completo -- y
+    no solo la oracion con el signo de interrogacion -- para que el
+    evaluador reciba tambien el contexto que necesita para calificar la
+    respuesta del alumno.
+
+    Si por algun motivo el modelo no incluyo los delimitadores &&...&&, se
+    cae de vuelta al comportamiento anterior (buscar por signos de
+    interrogacion) como respaldo.
+    """
+    if not texto:
+        return ""
+    texto_limpio = re.sub(r"\$\$.+?\$\$", "", texto, flags=re.DOTALL).strip()
+
+    coincidencias_delimitadas = PATRON_PREGUNTA_DELIMITADA.findall(texto_limpio)
+    if coincidencias_delimitadas:
+        return coincidencias_delimitadas[-1].strip()
+
+    # Respaldo (sin delimitadores &&...&&): comportamiento anterior basado
+    # unicamente en signos de interrogacion.
+    coincidencias = PATRON_PREGUNTA.findall(texto_limpio)
+    if coincidencias:
+        return coincidencias[-1].strip()
+    oraciones_con_pregunta = re.findall(r"(?:^|[.\n;!])\s*([^.\n;!]*\?)", texto_limpio)
+    if oraciones_con_pregunta:
+        return oraciones_con_pregunta[-1].strip()
+    return texto_limpio
+
+
+def evaluar_respuesta_verificacion(respuesta_alumno: str) -> bool:
+    """
+    Evalúa, con el modelo ligero, si la respuesta que el alumno acaba de dar
+    contesta correctamente la última pregunta abierta de verificación que
+    hizo el profesor (el último mensaje "assistant" del historial).
+
+    Esto se hace en una llamada aparte y NO se le pide al modelo grande que
+    lleve la cuenta de rachas dentro de su propia generación: contar estado
+    de forma implícita a través de turnos es poco fiable para un LLM. Aquí
+    solo se le pide un veredicto simple sobre UNA respuesta; la racha se cuenta
+    de forma determinística en Python (ver racha_correctas en main()).
+    """
+    mensajes_assistant = [m for m in historial if m["role"] == "assistant"]
+    if not mensajes_assistant:
+        return False
+
+    ultima_pregunta_profesor = extraer_pregunta_verificacion(mensajes_assistant[-1]["content"])[:1500]
+    
+    # Extraer breve contexto de la lección para que el evaluador conozca la materia o lenguaje (PSeInt, inglés, física, etc.)
+    mensajes_recientes = [m for m in historial if m["role"] in ("user", "assistant")]
+    contexto_leccion = ""
+    if mensajes_recientes:
+        contexto_leccion = "\n".join(
+            f"{m['role'].upper()}: {m['content'][:300]}"
+            for m in mensajes_recientes[-2:]
+        )
+
+    prompt_eval = (
+        "Eres un evaluador académico comprensivo. Tu tarea es calificar si la respuesta de un alumno a una pregunta "
+        "de verificación demuestra comprensión del concepto, regla, lenguaje o fórmula que se está enseñando.\n\n"
+        "CRITERIOS DE EVALUACIÓN:\n"
+        "1. Ten en cuenta la materia, herramienta o lenguaje del contexto (por ejemplo, en pseudocódigo PSeInt la instrucción "
+        "para mostrar texto es 'Escribir', en Python es 'print', en clases de inglés la estructura gramatical y vocabulario en inglés, etc.).\n"
+        "2. Califica como CORRECTO si el alumno aplica adecuadamente la sintaxis, palabra clave, fórmula, regla gramatical o concepto pedido "
+        "para el tema de la clase.\n"
+        "3. Si la pregunta pide mostrar o imprimir un texto/mensaje (ej. un saludo), califica como CORRECTO si el alumno "
+        "usa la instrucción correcta con una cadena de texto (ej. Escribir \"Bienvenido\" o Escribir \"Hola\"), aunque el texto "
+        "entre comillas sea una versión corta o resumida del mensaje.\n"
+        "4. En clases de idiomas (como inglés), califica como CORRECTO si la frase u oración del alumno usa los verbos, pronombres "
+        "o estructuras solicitadas adecuadamente, tolerando errores menores de puntuación o mayúsculas.\n"
+        "5. Tolera variaciones menores en comillas, espacios, mayúsculas/minúsculas o sinónimos válidos.\n"
+        "6. Califica como INCORRECTO únicamente si la respuesta es conceptualmente errónea, inventada, vacía, o usa una "
+        "instrucción/fórmula/gramática equivocada.\n\n"
+        "RESPONDE ÚNICAMENTE CON LA PALABRA:\n"
+        "CORRECTO\n"
+        "o\n"
+        "INCORRECTO"
+    )
+
+    try:
+        user_content = f"PREGUNTA DEL PROFESOR:\n{ultima_pregunta_profesor}\n\nRESPUESTA DEL ALUMNO:\n{respuesta_alumno[:1500]}"
+        if contexto_leccion:
+            user_content = f"CONTEXTO DE LA LECCIÓN:\n{contexto_leccion}\n\n" + user_content
+
+        res = client.chat.completions.create(
+            model=MODELO_FILTRO,
+            messages=[
+                {"role": "system", "content": prompt_eval},
+                {"role": "user", "content": user_content},
+            ],
+            max_tokens=1000,
+            temperature=0.0,
+        )
+        content = res.choices[0].message.content or ""
+        palabras = re.findall(r'[A-ZÁÉÍÓÚÑ]+', content.upper())
+        return "CORRECTO" in palabras and "INCORRECTO" not in palabras
+    except Exception as e:
+        registrar_error_log("evaluar_respuesta_verificacion", e)
+        return False
+
+
+def es_duda_del_alumno(mensaje_alumno: str, pregunta_pendiente: str) -> bool:
+    """
+    Usa el modelo ligero para distinguir si el mensaje del alumno es una
+    DUDA (pide ayuda, una palabra, una aclaracion, o dice explicitamente
+    que no sabe algo necesario para responder) en vez de un INTENTO DE
+    RESPUESTA a la pregunta de verificacion pendiente (aunque sea una
+    respuesta incompleta o incorrecta).
+
+    Esto evita el problema de que una duda legitima del alumno (ej. "no se
+    como se dice verano") se trate como una respuesta fallida -- restando
+    la racha de aciertos -- o se descarte como si fuera un tema ajeno a la
+    clase.
+    """
+    if not mensaje_alumno or not pregunta_pendiente:
+        return False
+
+    prompt_eval = (
+        "Eres un asistente que distingue, dentro de una clase particular en vivo, si el mensaje de un "
+        "alumno es una DUDA o un INTENTO DE RESPUESTA a la pregunta de verificacion pendiente del profesor.\n\n"
+        "Es DUDA cuando el alumno:\n"
+        "- Pide ayuda, una pista, una palabra de vocabulario o una traduccion.\n"
+        "- Dice explicitamente que no sabe, no recuerda, o no entiende algo necesario para responder.\n"
+        "- Hace una pregunta sobre el tema en vez de intentar resolver el ejercicio.\n\n"
+        "Es RESPUESTA cuando el alumno:\n"
+        "- Intenta contestar la pregunta pendiente, aunque este incompleta, mal escrita o incorrecta.\n\n"
+        "RESPONDE UNICAMENTE CON LA PALABRA:\n"
+        "DUDA\n"
+        "o\n"
+        "RESPUESTA"
+    )
+
+    try:
+        user_content = (
+            f"PREGUNTA PENDIENTE DEL PROFESOR:\n{pregunta_pendiente[:1500]}\n\n"
+            f"MENSAJE DEL ALUMNO:\n{mensaje_alumno[:1500]}"
+        )
+        res = client.chat.completions.create(
+            model=MODELO_FILTRO,
+            messages=[
+                {"role": "system", "content": prompt_eval},
+                {"role": "user", "content": user_content},
+            ],
+            max_tokens=500,
+            temperature=0.0,
+        )
+        content = (res.choices[0].message.content or "").upper()
+        palabras = re.findall(r'[A-ZÁÉÍÓÚÑ]+', content)
+        return "DUDA" in palabras and "RESPUESTA" not in palabras
+    except Exception as e:
+        registrar_error_log("es_duda_del_alumno", e)
+        return False
+
+
+# Cuenta las respuestas de verificacion correctas seguidas del alumno en la
+# clase actual. Se sube de nivel automaticamente al llegar a 3; una sola
+# respuesta incorrecta la reinicia a 0. Se lleva aqui, en Python, en vez de
+# depender de que el modelo grande cuente y recuerde emitir NEXT_CLASS.
+RACHA_NECESARIA = 3
+racha_correctas = 0
+
+# Una vez el alumno alcanza la racha necesaria, la clase pasa a "modo
+# respuesta": el profesor deja de hacer preguntas de verificacion y solo
+# resuelve dudas. Mientras este en True, dejamos de exigirle al modelo el
+# formato de pregunta final (REGLA 8) y dejamos de evaluar los mensajes del
+# alumno como si fueran respuestas a una pregunta de verificacion, porque
+# ya no existe tal pregunta.
+modo_respuesta = False
+
+
+def _termina_en_pregunta_valida(texto: str) -> bool:
+    """
+    Comprueba que el texto (fuera de los bloques de pizarra $$...$$) termine
+    exactamente en un bloque de pregunta de verificacion encerrado entre
+    && y &&, sin nada mas despues de ese delimitador de cierre -- tal como
+    exige REGLA 8 del SYSTEM_PROMPT ("DELIMITADOR OBLIGATORIO").
+    """
+    sin_pizarra = re.sub(r"\$\$.+?\$\$", "", texto, flags=re.DOTALL)
+    sin_pizarra = PATRON_NEXT_CLASS.sub("", sin_pizarra).strip()
+    if not sin_pizarra:
+        return False
+    coincidencias = list(PATRON_PREGUNTA_DELIMITADA.finditer(sin_pizarra))
+    if not coincidencias:
+        return False
+    ultima = coincidencias[-1]
+    return ultima.end() == len(sin_pizarra)
+
+
 def preguntar(pregunta: str) -> str:
+    # Se calcula ANTES de agregar el turno actual: si todavia no hay ningun
+    # mensaje "assistant" en el historial, esta es la primera respuesta de
+    # la clase, y REGLA 8 exime a esa respuesta de traer pregunta final.
+    es_primera_respuesta = not any(m["role"] == "assistant" for m in historial)
+
     historial.append({"role": "user", "content": pregunta})
     respuesta = client.chat.completions.create(
         model=MODELO,
@@ -487,16 +771,112 @@ def preguntar(pregunta: str) -> str:
         except Exception:
             pass
 
+    # Depuración / Re-intento: si toca traer pregunta de verificacion (no es
+    # la primera respuesta de la clase y todavia no estamos en modo
+    # respuesta) pero el modelo no la cerro en el formato exigido por
+    # REGLA 8 (encerrada entre ¿...? y siendo lo ultimo del texto), se le
+    # pide reescribir la respuesta completa cumpliendo el formato.
+    if not modo_respuesta and not es_primera_respuesta and not _termina_en_pregunta_valida(texto):
+        historial_retry = list(historial)
+        historial_retry.append({"role": "assistant", "content": texto})
+        historial_retry.append({
+            "role": "user",
+            "content": (
+                "RECUERDA: Debes cerrar tu respuesta con EXACTAMENTE UNA pregunta de verificacion, "
+                "junto con su enunciado y contexto explicativo previo, encerrada completamente entre "
+                "los delimitadores && y &&, y ese segundo && debe ser lo ULTIMO de toda tu respuesta "
+                "hablada, sin nada mas despues. Reescribe tu respuesta completa cumpliendo esto."
+            )
+        })
+        try:
+            retry_resp = client.chat.completions.create(
+                model=MODELO,
+                messages=historial_retry,
+                temperature=0.3,
+            )
+            texto_corregido = retry_resp.choices[0].message.content.strip()
+            if texto_corregido:
+                texto = texto_corregido
+        except Exception:
+            pass
+
     # Limpieza final de seguridad: Sanitizar cualquier LaTeX que haya podido quedar
     texto = limpiar_latex(texto)
     historial.append({"role": "assistant", "content": texto})
     return texto
 
 
+CARACTERES_TEXTO_PLANO = set(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    "áéíóúÁÉÍÓÚñÑüÜ¿¡"
+    " \n\t"
+    ".,;:!?()[]{}<>+-*/=_%$#&@'\"~|\\"
+)
+
+
+def forzar_texto_plano(texto: str) -> str:
+    """
+    Ultima linea de defensa antes de mandarle texto a C++: se queda
+    UNICAMENTE con caracteres de texto plano estandar (letras, numeros,
+    acentos en español y signos de puntuacion basicos de teclado).
+    Cualquier caracter "raro" o tipografico que se nos haya escapado mas
+    arriba (comillas curvas de otro tipo, viñetas, emojis, simbolos
+    matematicos unicode, etc.) -- que la fuente del juego no sabe dibujar
+    y que por eso se ve como "?" en pantalla -- se elimina aqui en vez de
+    mostrarse mal.
+    """
+    if not texto:
+        return ""
+    return "".join(c for c in texto if c in CARACTERES_TEXTO_PLANO)
+
+
+CARACTERES_COMILLA = set('"\'“”‘’«»‹›„‟')
+
+
+def normalizar_comillas(texto: str) -> str:
+    """
+    Recorre el texto caracter por caracter tratando CUALQUIER signo de
+    comilla (recta, curva o angular) como comilla de apertura o de
+    cierre, alternando con un booleano cada vez que aparece una: la
+    primera es de apertura, la siguiente de cierre, y asi sucesivamente.
+
+    - Apertura: se escribe " con un espacio ANTES (si no hay ya uno),
+      pegada a la palabra que sigue.
+    - Cierre: se escribe " pegada a la palabra anterior (sin espacio
+      antes), y se le agrega un espacio DESPUES (si no hay ya uno) para
+      no pegarla con la palabra siguiente.
+
+    Esto evita el error de que, si el modelo no deja espacio alrededor
+    de sus comillas, las palabras terminen pegadas (ej: "líneaDefinir",
+    "Cadenacrea") o se pierda el caracter y aparezca como "?" en pantalla.
+    """
+    if not texto:
+        return ""
+    es_apertura = True
+    resultado = []
+    for i, ch in enumerate(texto):
+        if ch in CARACTERES_COMILLA:
+            if es_apertura:
+                if resultado and resultado[-1] not in (' ', '\n', '\t'):
+                    resultado.append(' ')
+                resultado.append('"')
+            else:
+                while resultado and resultado[-1] == ' ':
+                    resultado.pop()
+                resultado.append('"')
+                siguiente = texto[i + 1] if i + 1 < len(texto) else ''
+                if siguiente and siguiente not in (' ', '\n', '\t') and siguiente not in '.,;:!?)]}':
+                    resultado.append(' ')
+            es_apertura = not es_apertura
+        else:
+            resultado.append(ch)
+    return "".join(resultado)
+
+
 def limpiar_texto_oral(texto: str) -> str:
     """
-    Limpia cualquier residuo de formato markdown de IA que rompa el estilo oral
-    en los cuadros de diálogo del juego.
+    Limpia cualquier residuo de formato markdown de IA o signos de puntuacion innecesarios
+    que rompan el estilo oral en los cuadros de diálogo del juego.
     """
     if not texto:
         return ""
@@ -505,16 +885,41 @@ def limpiar_texto_oral(texto: str) -> str:
     t = re.sub(r'(?m)^[\s\-_*]{3,}\s*$', '', t)
     # Eliminar encabezados tipo '# ', '## ', '### '
     t = re.sub(r'(?m)^#{1,6}\s*', '', t)
-    # Eliminar negritas y cursivas markdown: **texto** o *texto* o __texto__
-    t = re.sub(r'\*\*([^*]+)\*\*', r'\1', t)
-    t = re.sub(r'__([^_]+)__', r'\1', t)
-    # Eliminar viñetas de listas al inicio de línea: '- ', '* ', '• '
-    t = re.sub(r'(?m)^[\s]*[-*•]\s+', '', t)
-    # Reemplazar comillas tipográficas raras por estándar
-    t = t.replace('“', '"').replace('”', '"').replace('‘', "'").replace('’', "'")
+    # Eliminar bloques de código o inline code con backticks: `codigo` o ```codigo```
+    t = t.replace('```', '')
+    t = t.replace('`', '')
+    # Eliminar los delimitadores && ... && de la pregunta de verificacion
+    # (REGLA 8): son solo una marca interna para que extraer_pregunta_verificacion
+    # sepa donde empieza y termina el bloque a mandarle al evaluador junto
+    # con su contexto; al alumno se le debe mostrar el texto normal, sin
+    # los simbolos && de por medio.
+    t = t.replace('&&', '')
+    # Eliminar negritas y cursivas markdown (con * o _): ***txt***, **txt**, *txt*, ___txt___, __txt__, _txt_
+    t = re.sub(r'\*{1,3}([^*]+)\*{1,3}', r'\1', t)
+    t = re.sub(r'(?<!\w)_{1,3}([^_]+)_{1,3}(?!\w)', r'\1', t)
+    # Eliminar viñetas de listas al inicio de línea: '- ', '* ', '• ', '+ '
+    t = re.sub(r'(?m)^[\s]*[-*•+]\s+', '', t)
+    # Normalizar TODAS las comillas (rectas, curvas o angulares) a comillas
+    # rectas bien espaciadas, alternando apertura/cierre (ver funcion).
+    t = normalizar_comillas(t)
+    # Normalizar guiones largos y puntos suspensivos
+    t = t.replace('—', '-').replace('–', '-').replace('…', '...')
+    # Normalizar viñetas o simbolos tipograficos que puedan convertirse en '?'
+    t = t.replace('•', '-').replace('·', '-')
     # Limpiar espacios múltiples y saltos excesivos
     t = re.sub(r"[ \t]{2,}", " ", t)
     t = re.sub(r"\n{3,}", "\n\n", t).strip()
+    # Limpiar signos de apertura extraviados al final del texto (ej. '?¿' o '!¿')
+    t = re.sub(r'([?!])\s*[¿¡]+$', r'\1', t)
+    # Filtro final: solo texto plano (ver forzar_texto_plano). Cualquier
+    # caracter tipografico que se haya escapado de las reglas de arriba
+    # se elimina aqui, en vez de arriesgarse a que se vea como "?".
+    t = forzar_texto_plano(t)
+    # Limpiar de nuevo por si forzar_texto_plano dejo caracteres residuales
+    t = re.sub(r'([?!])\s*[¿¡]+$', r'\1', t)
+    # El filtro anterior puede dejar espacios dobles donde borro un
+    # caracter (ej. una viñeta o un emoji): se vuelven a compactar.
+    t = re.sub(r"[ \t]{2,}", " ", t).strip()
     return t
 
 
@@ -534,6 +939,22 @@ def extraer_formulas(texto: str):
     texto_sin_formulas = texto_sin_formulas.replace("$$", "")
     texto_sin_formulas = limpiar_texto_oral(texto_sin_formulas)
     return texto_sin_formulas, formulas
+
+
+PATRON_NEXT_CLASS = re.compile(r'\s*NEXT_CLASS\s*$')
+
+
+def extraer_señal_avance(texto: str):
+    """
+    Detecta si el modelo cerro la respuesta con la senal NEXT_CLASS (el
+    alumno ya demostro, respondiendo las preguntas de verificacion, que
+    esta listo para pasar a la siguiente clase) y la separa del texto
+    hablado: ese token nunca debe llegarle a C++ como parte del dialogo,
+    solo como la linea de control aparte que se imprime en main().
+    """
+    avanza = bool(PATRON_NEXT_CLASS.search(texto))
+    texto_limpio = PATRON_NEXT_CLASS.sub("", texto).rstrip()
+    return texto_limpio, avanza
 
 
 def renderizar_formula(formula: str) -> str:
@@ -635,6 +1056,7 @@ def renderizar_formula(formula: str) -> str:
 
 
 def main():
+    global racha_correctas, modo_respuesta
     if not os.environ.get("GROQ_API_KEY"):
         print("ERROR:falta la variable de entorno GROQ_API_KEY")
         sys.stdout.flush()
@@ -648,7 +1070,7 @@ def main():
         if not linea:  # EOF: el pipe se cerro del lado de C++
             break
 
-        entrada = linea.strip()
+        entrada = linea.strip().replace(r"\n", "\n")
 
         if entrada.startswith("TITULO:"):
             pregunta = entrada[7:].strip()
@@ -665,10 +1087,11 @@ def main():
                 res = client.chat.completions.create(
                     messages=[{"role": "user", "content": prompt_titulo}],
                     model=MODELO,
-                    max_tokens=100,
+                    max_tokens=500,
                     temperature=0.2
                 )
-                tit = res.choices[0].message.content.strip().replace("\n", " ").replace('"', '').replace('.', '').strip()
+                tit = res.choices[0].message.content.strip().replace("\n", " ").replace('.', '').strip()
+                tit = forzar_texto_plano(tit).replace('"', '').replace("'", '').strip()
                 if not tit or len(tit) < 3:
                     tit = "Clase General"
                 print(f"TITULO:{tit}")
@@ -693,7 +1116,67 @@ def main():
                 continue
 
         try:
+            # Si ya habia al menos una pregunta previa del alumno, "entrada"
+            # puede ser (a) su respuesta a la ultima pregunta de verificacion,
+            # o (b) una DUDA/peticion de ayuda relacionada con esa pregunta
+            # (ej. "no se como se dice verano"). Antes, todo mensaje se
+            # evaluaba siempre como intento de respuesta, asi que una duda
+            # legitima se marcaba INCORRECTO y le restaba la racha de
+            # aciertos al alumno. Ahora se distingue primero con
+            # es_duda_del_alumno() para darle una dinamica propia: se le
+            # ayuda con su duda puntual, sin tocar la racha, y se retoma la
+            # MISMA pregunta pendiente para que la intente responder despues.
+            #
+            # Esto se evalua ANTES de pedirle al modelo grande la siguiente
+            # explicacion, para que la racha se actualice (o no) con el
+            # mensaje que realmente se esta evaluando, y no con lo que el
+            # modelo conteste despues.
+            acaba_de_superar = False
+            hay_pregunta_pendiente = bool(mensajes_previos) and not modo_respuesta
+            if hay_pregunta_pendiente:
+                mensajes_assistant = [m for m in historial if m["role"] == "assistant"]
+                pregunta_pendiente = (
+                    extraer_pregunta_verificacion(mensajes_assistant[-1]["content"])
+                    if mensajes_assistant else ""
+                )
+                es_duda = bool(pregunta_pendiente) and es_duda_del_alumno(entrada, pregunta_pendiente)
+
+                if es_duda:
+                    # No se evalua como respuesta ni se toca la racha: el
+                    # alumno esta pidiendo ayuda, no intentando responder.
+                    historial.append({
+                        "role": "system",
+                        "content": (
+                            "El alumno NO esta intentando responder la pregunta de verificacion pendiente: "
+                            "te esta pidiendo ayuda o aclarando una duda puntual (por ejemplo, una palabra "
+                            "de vocabulario, un concepto o como empezar) para poder responderla despues. "
+                            "Resuelve UNICAMENTE esa duda puntual con calidez y claridad, en una explicacion "
+                            "breve (usa la pizarra si ayuda). ESTA PROHIBIDO darle armada la respuesta "
+                            "completa a la pregunta de verificacion o resolversela tu. Cierra tu respuesta "
+                            "retomando la MISMA pregunta de verificacion que estaba pendiente (con el mismo "
+                            "enunciado y contexto) para que el alumno la intente responder, encerrada de "
+                            "nuevo entre && y &&."
+                        )
+                    })
+                elif evaluar_respuesta_verificacion(entrada):
+                    racha_correctas += 1
+                    if racha_correctas >= RACHA_NECESARIA:
+                        acaba_de_superar = True
+                        modo_respuesta = True
+                        historial.append({
+                            "role": "system",
+                            "content": (
+                                "El alumno ha respondido correctamente a la pregunta y ha alcanzado la racha necesaria para superar la clase con éxito. "
+                                "Valida su acierto con calidez, felicítalo brevemente por haber completado y aprobado la clase, y dile que a partir de ahora "
+                                "estás disponible para responder cualquier duda que tenga sobre el tema. "
+                                "ESTÁ ESTRICTAMENTE PROHIBIDO hacer preguntas de verificación, ejercicios o cualquier tipo de pregunta al final."
+                            )
+                        })
+                else:
+                    racha_correctas = 0
+
             texto = preguntar(entrada)
+            texto, _ = extraer_señal_avance(texto)  # por si el modelo aun escribe la palabra suelta, se limpia igual
             texto_sin_formulas, formulas = extraer_formulas(texto)
 
             texto_escapado = texto_sin_formulas.replace("\n", "\\n")
@@ -703,6 +1186,19 @@ def main():
                 ruta_imagen = renderizar_formula(formula)
                 ruta_imagen = ruta_imagen.replace("\\", "/")
                 print(f"PIZARRA:{ruta_imagen}")
+
+            # Senal de control aparte (no es dialogo): le indica a C++ que el
+            # alumno ya demostro que domina el tema y puede avanzar de nivel.
+            # Se decide aqui, con el contador determinístico de Python, no
+            # con lo que el modelo grande haya escrito. Una vez activado,
+            # modo_respuesta queda en True por el resto de la clase: no se
+            # vuelve a evaluar como verificacion ni se le vuelve a exigir al
+            # modelo el formato de pregunta final, porque ya paso a resolver
+            # dudas del alumno.
+            print(f"RACHA_CORRECTAS:{racha_correctas}")
+            if acaba_de_superar:
+                print("NEXT_CLASS")
+                racha_correctas = 0
         except Exception as e:
             registrar_error_log("loop principal", e)
             mensaje = str(e).replace("\n", " ")
