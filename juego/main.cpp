@@ -367,40 +367,25 @@ Font fuenteChat; // se carga en main()
 vector<string> EnvolverTexto(Font font, const string &texto, int maxWidth, int fontSize)
 {
     vector<string> lineas;
-    string actual;
-
-    // NOTA: antes esto se hacia con istringstream (`iss >> palabra`), que
-    // descarta TODOS los espacios (los multiples se colapsan a uno solo y
-    // los finales desaparecen). Por eso el espacio "no se veia": el string
-    // guardaba el espacio (AgregarUTF8 lo agrega bien), pero al envolver el
-    // texto para dibujarlo, ese espacio se perdia y el cursor (que se
-    // dibuja al final de la ultima linea ya envuelta) no se movia.
-    //
-    // Ahora se recorre caracter a caracter, agrupando cada palabra JUNTO
-    // con los espacios que la siguen, para que esos espacios se conserven
-    // (y cuenten para el ancho) al decidir donde cortar la linea.
-    size_t i = 0;
-    while (i < texto.size())
+    istringstream iss(texto);
+    string palabra, actual;
+    while (iss >> palabra)
     {
-        size_t inicio = i;
-        while (i < texto.size() && texto[i] != ' ')
-            i++;
-        while (i < texto.size() && texto[i] == ' ')
-            i++;
-        string token = texto.substr(inicio, i - inicio);
-
-        string prueba = actual + token;
+        string prueba = actual.empty() ? palabra : actual + " " + palabra;
         if (MeasureTextEx(font, prueba.c_str(), (float)fontSize, 1.0f).x > maxWidth && !actual.empty())
         {
             lineas.push_back(actual);
-            actual = token;
+            actual = palabra;
         }
         else
         {
             actual = prueba;
         }
     }
-    lineas.push_back(actual); // conserva la ultima linea (incluye "" si texto esta vacio)
+    if (!actual.empty())
+        lineas.push_back(actual);
+    if (lineas.empty())
+        lineas.push_back("");
     return lineas;
 }
 
@@ -2168,9 +2153,9 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
             // ---- Dialogo: avanzar/retroceder pagina, o escribir/enviar un mensaje ----
             else if (hayDialogoPendiente)
             {
-                bool avanzar = IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_ENTER) ||
-                               IsMouseButtonPressed(MOUSE_LEFT_BUTTON);
-                bool retroceder = IsKeyPressed(KEY_LEFT);
+                bool avanzar = IsKeyPressed(KEY_RIGHT) || IsKeyPressedRepeat(KEY_RIGHT) ||
+                               IsKeyPressed(KEY_ENTER) || IsMouseButtonPressed(MOUSE_LEFT_BUTTON);
+                bool retroceder = IsKeyPressed(KEY_LEFT) || IsKeyPressedRepeat(KEY_LEFT);
 
                 if (avanzar)
                 {
@@ -2192,19 +2177,27 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
                 if (totalPaginasInput < 1)
                     totalPaginasInput = 1;
 
-                if (IsKeyPressed(KEY_LEFT) && !colaDialogo.empty() && indiceDialogoClase > 0 && entradaUsuarioClase.empty())
+                if ((IsKeyPressed(KEY_LEFT) || IsKeyPressedRepeat(KEY_LEFT)) &&
+                    !colaDialogo.empty() && indiceDialogoClase > 0 && entradaUsuarioClase.empty())
                 {
                     indiceDialogoClase--;
                 }
                 else
                 {
-                    // Navegacion de paginas de input si hay muchas lineas escritas
-                    if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_PAGE_UP))
+                    // Navegacion de paginas de input si hay muchas lineas escritas.
+                    // Se usa IsKeyPressedRepeat ademas de IsKeyPressed para que, igual
+                    // que al escribir texto normal (que si repite solo al mantener la
+                    // tecla presionada gracias al callback de caracteres de GLFW), estas
+                    // flechas tambien avancen la pagina mientras se mantienen presionadas
+                    // y no solo con pulsaciones sueltas.
+                    if (IsKeyPressed(KEY_UP) || IsKeyPressedRepeat(KEY_UP) ||
+                        IsKeyPressed(KEY_PAGE_UP) || IsKeyPressedRepeat(KEY_PAGE_UP))
                     {
                         if (paginaInputUsuario > 0)
                             paginaInputUsuario--;
                     }
-                    else if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_PAGE_DOWN))
+                    else if (IsKeyPressed(KEY_DOWN) || IsKeyPressedRepeat(KEY_DOWN) ||
+                             IsKeyPressed(KEY_PAGE_DOWN) || IsKeyPressedRepeat(KEY_PAGE_DOWN))
                     {
                         if (paginaInputUsuario < totalPaginasInput - 1)
                             paginaInputUsuario++;
@@ -2221,12 +2214,25 @@ bool clase(const string &promptClase = "", const vector<string> &temarioAula = {
                         }
                         tecla = GetCharPressed();
                     }
-                    // Antes solo usaba IsKeyPressed, que en raylib SOLO es true en el frame
-                    // exacto en que se presiona la tecla (no se repite al mantenerla abajo).
-                    // Las letras normales SI parecian repetirse porque GetCharPressed() sigue
-                    // el auto-repeat del sistema operativo. IsKeyPressedRepeat imita ese mismo
-                    // auto-repeat para teclas que no generan caracter, como backspace.
-                    if ((IsKeyPressed(KEY_BACKSPACE) || IsKeyPressedRepeat(KEY_BACKSPACE)) && !entradaUsuarioClase.empty())
+
+                    // GetCharPressed() (el callback de caracteres de GLFW) no reporta de
+                    // forma fiable la barra espaciadora en todas las plataformas/backends
+                    // -- por eso "no se veia" el espacio aunque el resto de teclas si
+                    // funcionaban. Se maneja aparte con IsKeyPressed/IsKeyPressedRepeat,
+                    // igual que el backspace, para que SI aparezca y ademas repita al
+                    // mantenerla presionada.
+                    if ((IsKeyPressed(KEY_SPACE) || IsKeyPressedRepeat(KEY_SPACE)) &&
+                        entradaUsuarioClase.size() < 4000)
+                    {
+                        entradaUsuarioClase += ' ';
+                        huboCambioTexto = true;
+                    }
+
+                    // IsKeyPressedRepeat hace que el backspace repita igual que las demas
+                    // teclas (que ya repetian solas via GetCharPressed) en vez de borrar
+                    // un solo caracter por cada pulsacion suelta.
+                    if ((IsKeyPressed(KEY_BACKSPACE) || IsKeyPressedRepeat(KEY_BACKSPACE)) &&
+                        !entradaUsuarioClase.empty())
                     {
                         BorrarUltimoCaracterUTF8(entradaUsuarioClase);
                         huboCambioTexto = true;

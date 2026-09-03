@@ -494,19 +494,62 @@ def evaluar_relevancia_pregunta(pregunta: str) -> float:
     if not mensajes_relevantes:
         return 100.0
 
-    # Se usan los mensajes MAS RECIENTES (no los primeros) como contexto: el
-    # tema "actual" de la clase es el de la ultima explicacion/pregunta en
-    # curso, no el de como empezo la clase. Con [:8] (bug anterior) una duda
-    # legitima sobre el ejercicio vigente (ej. una palabra de vocabulario)
-    # se comparaba contra contexto viejo y se marcaba erroneamente como
-    # fuera de tema.
-    contexto = "\n".join(f"{m['role']}: {m['content'][:300]}" for m in mensajes_relevantes[-8:])
+    # El modelo ligero fallaba porque solo recibia un puñado de mensajes
+    # recientes truncados a 300 caracteres: sin saber CON QUE TEMA arranco la
+    # clase ni cual es la pregunta/ejercicio pendiente, no tenia forma de
+    # distinguir una duda legitima ("no se como se dice verano") de algo
+    # realmente ajeno. Ahora se arma el contexto con tres piezas:
+    partes_contexto = []
+
+    # 1) TEMA/OBJETIVO DE LA CLASE: el primer mensaje del alumno es la
+    #    instruccion/tema con la que C++ arranco esta clase. Es el ancla mas
+    #    estable del tema -- se incluye siempre completa, sin importar
+    #    cuantos turnos hayan pasado despues (por eso no depende de la
+    #    ventana de "mensajes recientes" de abajo).
+    primer_mensaje_usuario = next((m for m in mensajes_relevantes if m["role"] == "user"), None)
+    if primer_mensaje_usuario:
+        partes_contexto.append(
+            f"TEMA/OBJETIVO CON EL QUE INICIO ESTA CLASE:\n{primer_mensaje_usuario['content'][:600]}"
+        )
+
+    # 2) PREGUNTA/EJERCICIO PENDIENTE: es el contexto mas inmediato y
+    #    especifico -- de aqui suele salir una duda puntual (una palabra,
+    #    un dato) que sin este texto un modelo ligero no puede reconocer
+    #    como relacionada. Se reusa extraer_pregunta_verificacion() para
+    #    sacar el bloque completo (enunciado + pregunta), no solo el ¿...?
+    mensajes_assistant = [m for m in mensajes_relevantes if m["role"] == "assistant"]
+    if mensajes_assistant:
+        pregunta_pendiente = extraer_pregunta_verificacion(mensajes_assistant[-1]["content"])
+        if pregunta_pendiente:
+            partes_contexto.append(
+                f"ULTIMA PREGUNTA O EJERCICIO PLANTEADO POR EL PROFESOR:\n{pregunta_pendiente[:800]}"
+            )
+
+    # 3) CONVERSACION RECIENTE: da continuidad de turno a turno. Se amplia
+    #    la ventana (de 8 a 12 mensajes) y el limite por mensaje (de 300 a
+    #    500 caracteres) frente a la version anterior, ya que ahora hay mas
+    #    margen porque el tema y la pregunta pendiente ya no dependen de
+    #    caer dentro de esta ventana.
+    recientes = mensajes_relevantes[-12:]
+    resumen_reciente = "\n".join(f"{m['role'].upper()}: {m['content'][:500]}" for m in recientes)
+    if resumen_reciente:
+        partes_contexto.append(f"CONVERSACION RECIENTE (la mas reciente al final):\n{resumen_reciente}")
+
+    contexto = "\n\n".join(partes_contexto)
+
     prompt_eval = (
-        "Eres un evaluador de relevancia temática para un tutor académico.\n"
-        "Tu única tarea es calcular un porcentaje del 0 al 100 indicando qué tan relacionada está la NUEVA PREGUNTA con el CONTEXTO DE LA CLASE.\n\n"
+        "Eres un evaluador de relevancia temática para un tutor académico particular.\n"
+        "Tu única tarea es calcular un porcentaje del 0 al 100 indicando qué tan relacionado está el "
+        "NUEVO MENSAJE DEL ALUMNO con la clase: su tema/objetivo, la pregunta o ejercicio pendiente, y la "
+        "conversación que llevan.\n\n"
+        "Cuenta como relacionado (45-100) no solo un intento de responder la pregunta pendiente, sino también:\n"
+        "- Pedir ayuda, una palabra, una traducción, una pista o una aclaración sobre el ejercicio o el tema.\n"
+        "- Decir que no sabe o no entiende algo necesario para seguir.\n"
+        "- Preguntar sobre un concepto, ejemplo o dato mencionado en la conversación.\n\n"
         "Criterios:\n"
-        "- 0 a 44: Fuera de tema, irrelevante, o cambio de tema totalmente ajeno (ej: comida, deportes, cine, o materias no relacionadas con la clase actual).\n"
-        "- 45 a 100: Relacionada con el tema de la clase, dudas de la lección, aclaraciones o conceptos afines.\n\n"
+        "- 0 a 44: Totalmente ajeno al tema/objetivo de la clase y a la conversación (ej: comida, deportes, "
+        "cine, u otra materia sin ninguna relación con lo que se está viendo).\n"
+        "- 45 a 100: Relacionado con el tema, la pregunta pendiente, dudas de la lección o conceptos afines.\n\n"
         "REGLA ESTRICTA:\n"
         "Responde ÚNICAMENTE con el número entero entre 0 y 100. Sin texto adicional ni símbolos."
     )
@@ -516,7 +559,7 @@ def evaluar_relevancia_pregunta(pregunta: str) -> float:
             model=MODELO_FILTRO,
             messages=[
                 {"role": "system", "content": prompt_eval},
-                {"role": "user", "content": f"CONTEXTO DE LA CLASE:\n{contexto[:3000]}\n\nNUEVA PREGUNTA:\n{pregunta}"}
+                {"role": "user", "content": f"{contexto[:5000]}\n\nNUEVO MENSAJE DEL ALUMNO:\n{pregunta}"}
             ],
             max_tokens=500,
             temperature=0.0
